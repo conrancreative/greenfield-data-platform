@@ -1,18 +1,20 @@
 name: Daily data ingest
 
 on:
-  schedule:
-    - cron: "0 12 * * *"   # every day 12:00 UTC (~6-8am US)
-  workflow_dispatch: {}     # allows manual "Run workflow" button
+  # Daily schedule disabled for now — uncomment to re-enable.
+  # Requires repo secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+  # schedule:
+  #   - cron: "0 12 * * *"   # every day 12:00 UTC (~6-8am US)
+  workflow_dispatch: {}     # manual "Run workflow" button only
 
 jobs:
   ingest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - name: Run ingest
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
