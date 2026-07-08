@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Greenfield · Portfolio (Live)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --navy:#0D1B2A; --gold:#C9A84C; --fog:#F4F7FA; --border:#D0DCE8;
+          --text:#1A2A3A; --muted:#5A7080; --green:#3A8C5C; --amber:#E07B35; --red:#C0392B; }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:Inter,system-ui,sans-serif; background:var(--fog); color:var(--text); }
+  header { background:var(--navy); color:#fff; padding:14px 24px; border-bottom:3px solid var(--gold);
+           display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:16px; font-weight:600; letter-spacing:.5px; }
+  header .live { font-size:11px; color:var(--gold); border:1px solid var(--gold);
+                 padding:2px 8px; border-radius:10px; }
+  main { max-width:1200px; margin:24px auto; padding:0 16px; }
+  .setup { background:#fff; border:1px solid var(--border); border-radius:8px; padding:24px; max-width:520px; margin:60px auto; }
+  .setup h2 { font-size:15px; margin-bottom:12px; }
+  .setup label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  .setup input { width:100%; padding:8px; border:1px solid var(--border); border-radius:5px; font-size:13px; }
+  .setup button, .btn { margin-top:16px; background:var(--navy); color:#fff; border:none;
+                        padding:9px 18px; border-radius:5px; cursor:pointer; font-size:13px; }
+  .err { color:var(--red); font-size:12px; margin-top:10px; white-space:pre-wrap; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--border);
+          border-radius:8px; overflow:hidden; font-size:13px; }
+  th { background:var(--navy); color:#fff; text-align:left; padding:9px 10px; font-size:11px;
+       text-transform:uppercase; letter-spacing:.6px; cursor:pointer; white-space:nowrap; }
+  th:hover { color:var(--gold); }
+  td { padding:8px 10px; border-top:1px solid var(--border); white-space:nowrap; }
+  tr:hover td { background:#EDF3F8; cursor:pointer; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .badge { font-size:10px; padding:2px 8px; border-radius:9px; color:#fff; }
+  .b-ok{background:var(--green)} .b-warn{background:var(--amber)} .b-crit{background:var(--red)}
+  #detail { background:#fff; border:1px solid var(--border); border-radius:8px; padding:20px; margin-top:20px; display:none; }
+  #detail h2 { font-size:15px; margin-bottom:4px; }
+  #detail .sub { font-size:12px; color:var(--muted); margin-bottom:14px; }
+  .charts { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:800px){ .charts{grid-template-columns:1fr} }
+  .foot { font-size:11px; color:var(--muted); margin:14px 4px; }
+  .foot a { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>GREENFIELD · Portfolio Monitor</h1><span class="live">LIVE DB</span>
+  <span id="asof" style="margin-left:auto;font-size:12px;color:rgba(255,255,255,.6)"></span>
+</header>
+<main>
+  <div id="setup" class="setup" style="display:none">
+    <h2>Connect to Supabase</h2>
+    <p style="font-size:12px;color:var(--muted)">Stored only in this browser (localStorage). Use the <b>anon / publishable</b> key — never the service-role key.</p>
+    <label>Project URL</label><input id="in-url" placeholder="https://xxxx.supabase.co">
+    <label>Anon key</label><input id="in-key" placeholder="eyJ...">
+    <button onclick="saveConfig()">Connect</button>
+    <div id="setup-err" class="err"></div>
+  </div>
+  <div id="app" style="display:none">
+    <table id="grid"><thead></thead><tbody></tbody></table>
+    <div id="detail">
+      <h2 id="d-name"></h2><div class="sub" id="d-sub"></div>
+      <div class="charts"><canvas id="ch-occ"></canvas><canvas id="ch-noi"></canvas></div>
+    </div>
+    <div class="foot">
+      Data: <code>mart.v_portfolio_summary</code> / <code>mart.v_deal_monthly</code> ·
+      <a href="#" onclick="localStorage.removeItem('gf_cfg');location.reload();return false">reset connection</a>
+    </div>
+  </div>
+</main>
+<script type="module">
+// ── config: localStorage-based so the file needs no editing ─────────────────
+const cfg = JSON.parse(localStorage.getItem('gf_cfg') || 'null');
+window.saveConfig = () => {
+  const url = document.getElementById('in-url').value.trim().replace(/\/$/, '');
+  const key = document.getElementById('in-key').value.trim();
+  if (!/^https:\/\/.+supabase\.co$/.test(url) || key.length < 20) {
+    document.getElementById('setup-err').textContent = 'That URL or key does not look right.'; return;
+  }
+  localStorage.setItem('gf_cfg', JSON.stringify({ url, key }));
+  location.reload();
+};
+if (!cfg) { document.getElementById('setup').style.display = 'block'; }
+else init(cfg);
+
+// ── data access: plain PostgREST fetch against the mart schema ──────────────
+async function mart(cfg, view, params = '') {
+  const r = await fetch(`${cfg.url}/rest/v1/${view}?${params}`, {
+    headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Accept-Profile': 'mart' },
+  });
+  if (!r.ok) throw new Error(`${view}: ${r.status} ${await r.text()}`);
+  return r.json();
+}
+
+const fmtM = v => v == null ? '—' : '$' + (v / 1e6).toFixed(1) + 'M';
+const fmtK = v => v == null ? '—' : '$' + Math.round(v / 1e3) + 'K';
+const fmtP = v => v == null ? '—' : Number(v).toFixed(1) + '%';
+
+async function init(cfg) {
+  document.getElementById('app').style.display = 'block';
+  let rows, comp;
+  try {
+    [rows, comp] = await Promise.all([
+      mart(cfg, 'v_portfolio_summary', 'order=property_name'),
+      mart(cfg, 'v_compliance_rollup'),
+    ]);
+  } catch (e) {
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('setup').style.display = 'block';
+    document.getElementById('setup-err').textContent =
+      'Connection failed:\n' + e.message + '\n\nIs `mart` in Exposed Schemas?';
+    return;
+  }
+  const compBy = Object.fromEntries(comp.map(c => [c.deal_id, c.overall_status]));
+  const cols = [
+    ['property_name','Asset', r => r.property_name],
+    ['city','Market', r => `${r.city}, ${r.state}`],
+    ['fund_codes','Fund', r => r.fund_codes ?? '—'],
+    ['stage','Stage', r => (r.stage ?? '—').replace('_',' ')],
+    ['units','Units', r => r.units, 'num'],
+    ['construction_pct','Con %', r => fmtP(r.construction_pct), 'num'],
+    ['occupancy_pct','Occ %', r => fmtP(r.occupancy_pct), 'num'],
+    ['noi_latest','NOI/mo', r => fmtK(r.noi_latest), 'num'],
+    ['commitment_amt','Commit', r => fmtM(r.commitment_amt), 'num'],
+    ['investment_balance','Balance', r => fmtM(r.investment_balance), 'num'],
+    ['appraised_value','App. Value', r => fmtM(r.appraised_value), 'num'],
+    ['months_to_maturity','Mat (mo)', r => r.months_to_maturity, 'num'],
+    ['_c','Compliance', r => {
+      const s = compBy[r.deal_id] ?? 'ok';
+      return `<span class="badge b-${s}">${s.toUpperCase()}</span>`; }],
+  ];
+  let sortKey = 'property_name', sortDir = 1;
+  const thead = document.querySelector('#grid thead');
+  const tbody = document.querySelector('#grid tbody');
+  thead.innerHTML = '<tr>' + cols.map(c => `<th data-k="${c[0]}">${c[1]}</th>`).join('') + '</tr>';
+  thead.onclick = e => {
+    const k = e.target.dataset?.k; if (!k || k === '_c') return;
+    sortDir = sortKey === k ? -sortDir : 1; sortKey = k; render();
+  };
+  function render() {
+    const sorted = [...rows].sort((a, b) =>
+      (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * sortDir);
+    tbody.innerHTML = sorted.map(r =>
+      `<tr data-slug="${r.slug}" data-name="${r.property_name}">` +
+      cols.map(c => `<td class="${c[3] ?? ''}">${c[2](r)}</td>`).join('') + '</tr>').join('');
+  }
+  render();
+  tbody.onclick = e => {
+    const tr = e.target.closest('tr'); if (tr) showDeal(cfg, tr.dataset.slug, tr.dataset.name);
+  };
+  const latest = rows.map(r => r.appraised_date).sort().at(-1);
+  document.getElementById('asof').textContent = `${rows.length} positions`;
+}
+
+let charts = [];
+async function showDeal(cfg, slug, name) {
+  const hist = await mart(cfg, 'v_deal_monthly', `slug=eq.${slug}&order=as_of_date`);
+  const el = document.getElementById('detail');
+  el.style.display = 'block';
+  document.getElementById('d-name').textContent = name;
+  document.getElementById('d-sub').textContent =
+    `${hist.length} months · ${hist[0]?.as_of_date} → ${hist.at(-1)?.as_of_date}`;
+  const labels = hist.map(h => h.as_of_date.slice(0, 7));
+  charts.forEach(c => c.destroy()); charts = [];
+  charts.push(new Chart(document.getElementById('ch-occ'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Occupancy %', data: hist.map(h => h.occupancy_pct), borderColor: '#C9A84C', tension: .3 },
+      { label: 'Construction %', data: hist.map(h => h.construction_pct), borderColor: '#0D1B2A', tension: .3 },
+    ]},
+    options: { scales: { y: { min: 0, max: 100 } } },
+  }));
+  charts.push(new Chart(document.getElementById('ch-noi'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'NOI ($/mo)', data: hist.map(h => h.noi), borderColor: '#3A8C5C', tension: .3, yAxisID: 'y' },
+      { label: 'Balance ($)', data: hist.map(h => h.investment_balance), borderColor: '#C0392B', tension: .3, yAxisID: 'y1' },
+    ]},
+    options: { scales: { y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } } },
+  }));
+  el.scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
