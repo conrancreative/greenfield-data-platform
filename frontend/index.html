@@ -3,183 +3,485 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Greenfield · Portfolio (Live)</title>
+<title>Greenfield · Portfolio Monitor (Live)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-  :root { --navy:#0D1B2A; --gold:#C9A84C; --fog:#F4F7FA; --border:#D0DCE8;
-          --text:#1A2A3A; --muted:#5A7080; --green:#3A8C5C; --amber:#E07B35; --red:#C0392B; }
+  :root { --navy:#0D1B2A; --slate:#1C2E42; --steel:#2A4158; --gold:#C9A84C; --gold-d:#A8882E;
+          --ice:#E8EFF5; --fog:#F4F7FA; --text:#1A2A3A; --muted:#5A7080; --border:#D0DCE8;
+          --green:#3A8C5C; --amber:#E07B35; --red:#C0392B;
+          --green-lt:#EAF4EE; --red-lt:#FDF0EE; --amber-lt:#FFF9EE;
+          --serif:'DM Serif Display',Georgia,serif; --sans:'Inter',system-ui,sans-serif;
+          --mono:'JetBrains Mono',monospace; }
   * { box-sizing:border-box; margin:0; }
-  body { font-family:Inter,system-ui,sans-serif; background:var(--fog); color:var(--text); }
-  header { background:var(--navy); color:#fff; padding:14px 24px; border-bottom:3px solid var(--gold);
-           display:flex; align-items:center; gap:12px; }
-  header h1 { font-size:16px; font-weight:600; letter-spacing:.5px; }
-  header .live { font-size:11px; color:var(--gold); border:1px solid var(--gold);
-                 padding:2px 8px; border-radius:10px; }
-  main { max-width:1200px; margin:24px auto; padding:0 16px; }
+  body { font-family:var(--sans); background:var(--fog); color:var(--text); font-size:13px; }
+
+  /* nav */
+  .nav { position:sticky; top:0; z-index:50; height:44px; background:var(--navy);
+         border-bottom:2px solid var(--gold); display:flex; align-items:center; padding:0 20px; gap:4px; }
+  .nav-brand { font-family:var(--mono); font-size:10px; letter-spacing:2px; color:var(--gold); margin-right:16px; }
+  .nav-btn { background:none; border:none; color:rgba(255,255,255,.5); font-size:11px; font-weight:600;
+             letter-spacing:.8px; text-transform:uppercase; cursor:pointer; padding:0 16px; height:44px;
+             border-bottom:2px solid transparent; margin-bottom:-2px; font-family:var(--sans); }
+  .nav-btn:hover { color:#fff; }
+  .nav-btn.active { color:var(--gold); border-bottom-color:var(--gold); }
+  .nav-live { margin-left:auto; font-size:10px; color:var(--gold); border:1px solid var(--gold);
+              padding:2px 8px; border-radius:10px; letter-spacing:1px; }
+
+  .page { max-width:1240px; margin:0 auto; padding:22px 18px 60px; }
+  .sec-title { font-family:var(--serif); font-size:22px; color:var(--navy); }
+  .sec-badge { font-size:10.5px; color:var(--muted); font-family:var(--mono); }
+  .gold-rule { height:2px; background:linear-gradient(90deg,var(--gold),transparent); margin:8px 0 18px; }
+
+  /* kpis */
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
+  @media (max-width:900px){ .kpi-grid{grid-template-columns:repeat(2,1fr);} }
+  .kpi { background:#fff; border:1px solid var(--border); border-left:3px solid var(--steel);
+         border-radius:6px; padding:10px 14px; }
+  .kpi.navy{border-left-color:var(--navy)} .kpi.gold{border-left-color:var(--gold)}
+  .kpi.green{border-left-color:var(--green)} .kpi.amber{border-left-color:var(--amber)} .kpi.red{border-left-color:var(--red)}
+  .kpi-label { font-size:8.5px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--muted); }
+  .kpi-value { font-family:var(--serif); font-size:22px; color:var(--navy); margin:3px 0 1px; }
+  .kpi-sub { font-size:9.5px; color:var(--muted); }
+
+  /* filter bar */
+  .filter-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff;
+                border:1px solid var(--border); border-radius:6px; padding:8px 12px; margin-bottom:12px; }
+  .filter-bar label { font-size:9px; font-weight:700; color:var(--muted); letter-spacing:.6px; text-transform:uppercase; }
+  .fselect,.fsearch { background:var(--fog); border:1px solid var(--border); color:var(--text);
+                      font-family:inherit; font-size:11px; padding:5px 8px; border-radius:4px; outline:none; }
+  .fselect:focus,.fsearch:focus { border-color:var(--gold); }
+  .filter-reset { background:none; border:1px solid var(--border); color:var(--muted); font-size:10px;
+                  font-weight:600; padding:4px 10px; border-radius:4px; cursor:pointer; }
+  .filter-count { font-size:10px; color:var(--muted); margin-left:auto; }
+  .filter-count strong{ color:var(--navy); }
+
+  /* table */
+  .card { background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  table { width:100%; border-collapse:collapse; font-size:11.5px; }
+  th { background:var(--navy); color:rgba(255,255,255,.75); padding:7px 8px; text-align:left; font-size:8.5px;
+       font-weight:700; letter-spacing:.5px; text-transform:uppercase; cursor:pointer; user-select:none; white-space:nowrap; }
+  th:hover { color:#fff; }
+  th.sorted { color:var(--gold); }
+  td { padding:7px 8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  tr.clickable:hover td { background:#EEF4FB; cursor:pointer; }
+  tr.total-row td { background:var(--ice); font-weight:700; color:var(--navy); border-top:2px solid var(--gold); font-size:12px; }
+  .r { text-align:right; font-variant-numeric:tabular-nums; }
+  .asset-name { font-weight:700; color:var(--navy); font-size:12px; }
+  .asset-sub { font-size:9.5px; color:var(--muted); }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:9.5px; font-weight:700; }
+  .b-g{background:var(--green-lt);color:var(--green)} .b-a{background:var(--amber-lt);color:#C97D00}
+  .b-r{background:var(--red-lt);color:var(--red)} .b-n{background:var(--ice);color:#3D6080}
+  .mat-r{color:var(--red);font-weight:700} .mat-a{color:#C97D00;font-weight:700} .mat-g{color:var(--green)}
+
+  /* property view */
+  .prop-header { background:var(--navy); color:#fff; border-radius:8px; padding:18px 22px; margin-bottom:14px;
+                 display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  .prop-title { font-family:var(--serif); font-size:26px; color:#fff; }
+  .prop-addr { font-size:11px; color:rgba(255,255,255,.55); margin-top:2px; }
+  .prop-tags { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  .ptag { font-size:9px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--gold);
+          border:1px solid rgba(201,168,76,.5); padding:2px 8px; border-radius:9px; }
+  .prop-facts { margin-left:auto; display:grid; grid-template-columns:auto auto; gap:2px 18px; font-size:11px; }
+  .prop-facts .k { color:rgba(255,255,255,.45); font-size:9px; text-transform:uppercase; letter-spacing:.6px; align-self:center; }
+  .prop-facts .v { font-family:var(--mono); color:#fff; text-align:right; }
+  .aselect { background:var(--slate); color:#fff; border:1px solid var(--steel); font-family:inherit;
+             font-size:12px; padding:6px 10px; border-radius:5px; outline:none; margin-bottom:14px; }
+
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .grid-3 { display:grid; grid-template-columns:2fr 1fr; gap:14px; }
+  @media (max-width:900px){ .grid-2,.grid-3{grid-template-columns:1fr;} }
+  .panel { background:#fff; border:1px solid var(--border); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  .panel h3 { font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:var(--muted);
+              margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  .panel table { font-size:11px; }
+  .panel th { font-size:8px; padding:5px 6px; cursor:default; }
+  .panel td { padding:5px 6px; }
+  .bar-row { display:flex; align-items:center; gap:8px; margin-bottom:7px; font-size:11px; }
+  .bar-label { width:170px; flex-shrink:0; }
+  .bar-track { flex:1; height:12px; background:var(--ice); border-radius:6px; overflow:hidden; }
+  .bar-fill { height:100%; background:var(--steel); border-radius:6px; }
+  .bar-val { width:70px; text-align:right; font-family:var(--mono); font-size:10px; }
+  .flag { display:flex; gap:8px; padding:8px 10px; border-radius:6px; margin-bottom:6px; font-size:11px; }
+  .flag .fi { flex-shrink:0; font-weight:700; }
+  .flag-ok{background:var(--green-lt)} .flag-ok .fi{color:var(--green)}
+  .flag-info{background:var(--ice)} .flag-info .fi{color:#3D6080}
+  .flag-warn{background:var(--amber-lt)} .flag-warn .fi{color:var(--amber)}
+  .flag-crit{background:var(--red-lt)} .flag-crit .fi{color:var(--red)}
+  .flag b { display:block; margin-bottom:1px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  .d-ok{background:var(--green)} .d-warn{background:var(--amber)} .d-crit{background:var(--red)}
+  .d-na{background:#3D6080} .d-info{background:#3D6080}
+  .mstone { display:flex; gap:8px; align-items:baseline; padding:3px 0; font-size:11px; }
+  .mstone .md { font-family:var(--mono); font-size:10px; color:var(--muted); width:78px; flex-shrink:0; }
+
+  /* setup */
   .setup { background:#fff; border:1px solid var(--border); border-radius:8px; padding:24px; max-width:520px; margin:60px auto; }
-  .setup h2 { font-size:15px; margin-bottom:12px; }
   .setup label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
   .setup input { width:100%; padding:8px; border:1px solid var(--border); border-radius:5px; font-size:13px; }
-  .setup button, .btn { margin-top:16px; background:var(--navy); color:#fff; border:none;
-                        padding:9px 18px; border-radius:5px; cursor:pointer; font-size:13px; }
+  .setup button { margin-top:16px; background:var(--navy); color:#fff; border:none; padding:9px 18px;
+                  border-radius:5px; cursor:pointer; font-size:13px; }
   .err { color:var(--red); font-size:12px; margin-top:10px; white-space:pre-wrap; }
-  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--border);
-          border-radius:8px; overflow:hidden; font-size:13px; }
-  th { background:var(--navy); color:#fff; text-align:left; padding:9px 10px; font-size:11px;
-       text-transform:uppercase; letter-spacing:.6px; cursor:pointer; white-space:nowrap; }
-  th:hover { color:var(--gold); }
-  td { padding:8px 10px; border-top:1px solid var(--border); white-space:nowrap; }
-  tr:hover td { background:#EDF3F8; cursor:pointer; }
-  .num { text-align:right; font-variant-numeric:tabular-nums; }
-  .badge { font-size:10px; padding:2px 8px; border-radius:9px; color:#fff; }
-  .b-ok{background:var(--green)} .b-warn{background:var(--amber)} .b-crit{background:var(--red)}
-  #detail { background:#fff; border:1px solid var(--border); border-radius:8px; padding:20px; margin-top:20px; display:none; }
-  #detail h2 { font-size:15px; margin-bottom:4px; }
-  #detail .sub { font-size:12px; color:var(--muted); margin-bottom:14px; }
-  .charts { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-  @media (max-width:800px){ .charts{grid-template-columns:1fr} }
-  .foot { font-size:11px; color:var(--muted); margin:14px 4px; }
+  .foot { font-size:10.5px; color:var(--muted); margin-top:16px; }
   .foot a { color:var(--muted); }
 </style>
 </head>
 <body>
-<header>
-  <h1>GREENFIELD · Portfolio Monitor</h1><span class="live">LIVE DB</span>
-  <span id="asof" style="margin-left:auto;font-size:12px;color:rgba(255,255,255,.6)"></span>
-</header>
-<main>
-  <div id="setup" class="setup" style="display:none">
-    <h2>Connect to Supabase</h2>
-    <p style="font-size:12px;color:var(--muted)">Stored only in this browser (localStorage). Use the <b>anon / publishable</b> key — never the service-role key.</p>
-    <label>Project URL</label><input id="in-url" placeholder="https://xxxx.supabase.co">
-    <label>Anon key</label><input id="in-key" placeholder="eyJ...">
-    <button onclick="saveConfig()">Connect</button>
-    <div id="setup-err" class="err"></div>
+<div class="nav">
+  <span class="nav-brand">GREENFIELD</span>
+  <button class="nav-btn active" id="nav-portfolio" onclick="showView('portfolio')">Portfolio</button>
+  <button class="nav-btn" id="nav-property" onclick="showView('property')">Property Dashboard</button>
+  <span class="nav-live">LIVE DB</span>
+</div>
+
+<div id="setup" class="setup" style="display:none">
+  <h2 style="font-size:15px">Connect to Supabase</h2>
+  <p style="font-size:12px;color:var(--muted)">Stored only in this browser. Use the <b>anon / publishable</b> key — never the service-role key.</p>
+  <label>Project URL</label><input id="in-url" placeholder="https://xxxx.supabase.co">
+  <label>Anon key</label><input id="in-key" placeholder="eyJ...">
+  <button onclick="saveConfig()">Connect</button>
+  <div id="setup-err" class="err"></div>
+</div>
+
+<!-- ── PORTFOLIO VIEW ─────────────────────────────────────────────────────── -->
+<div class="page" id="view-portfolio" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;">
+    <span class="sec-title">Portfolio Summary</span>
+    <span class="sec-badge" id="p-badge"></span>
   </div>
-  <div id="app" style="display:none">
-    <table id="grid"><thead></thead><tbody></tbody></table>
-    <div id="detail">
-      <h2 id="d-name"></h2><div class="sub" id="d-sub"></div>
-      <div class="charts"><canvas id="ch-occ"></canvas><canvas id="ch-noi"></canvas></div>
-    </div>
-    <div class="foot">
-      Data: <code>mart.v_portfolio_summary</code> / <code>mart.v_deal_monthly</code> ·
-      <a href="#" onclick="localStorage.removeItem('gf_cfg');location.reload();return false">reset connection</a>
-    </div>
+  <div class="gold-rule"></div>
+  <div class="kpi-grid" id="kpis-1"></div>
+  <div class="kpi-grid" id="kpis-2" style="margin-bottom:20px"></div>
+
+  <div class="filter-bar">
+    <input class="fsearch" id="f-search" placeholder="Search…" oninput="renderGrid()" style="width:130px">
+    <label>Fund</label><select class="fselect" id="f-fund" onchange="renderGrid()"><option value="">All</option></select>
+    <label>Structure</label><select class="fselect" id="f-structure" onchange="renderGrid()"><option value="">All</option></select>
+    <label>Stage</label><select class="fselect" id="f-stage" onchange="renderGrid()"><option value="">All</option></select>
+    <label>Region</label><select class="fselect" id="f-region" onchange="renderGrid()"><option value="">All</option></select>
+    <button class="filter-reset" onclick="resetFilters()">Reset</button>
+    <span class="filter-count" id="f-count"></span>
   </div>
-</main>
-<script type="module">
-// ── config: localStorage-based so the file needs no editing ─────────────────
+
+  <div class="card"><table id="grid"><thead></thead><tbody></tbody></table></div>
+  <div class="foot">Live from <code>mart.v_portfolio_summary</code> · click any row for the property dashboard ·
+    <a href="#" onclick="localStorage.removeItem('gf_cfg');location.reload();return false">reset connection</a></div>
+</div>
+
+<!-- ── PROPERTY VIEW ──────────────────────────────────────────────────────── -->
+<div class="page" id="view-property" style="display:none">
+  <select class="aselect" id="asset-dropdown" onchange="openProperty(this.value)"></select>
+  <div id="prop-content"></div>
+</div>
+
+<script>
+// ── config ───────────────────────────────────────────────────────────────────
 const cfg = JSON.parse(localStorage.getItem('gf_cfg') || 'null');
-window.saveConfig = () => {
+function saveConfig() {
   const url = document.getElementById('in-url').value.trim().replace(/\/$/, '');
   const key = document.getElementById('in-key').value.trim();
   if (!/^https:\/\/.+supabase\.co$/.test(url) || key.length < 20) {
     document.getElementById('setup-err').textContent = 'That URL or key does not look right.'; return;
   }
-  localStorage.setItem('gf_cfg', JSON.stringify({ url, key }));
-  location.reload();
-};
-if (!cfg) { document.getElementById('setup').style.display = 'block'; }
-else init(cfg);
+  localStorage.setItem('gf_cfg', JSON.stringify({ url, key })); location.reload();
+}
 
-// ── data access: plain PostgREST fetch against the mart schema ──────────────
-async function mart(cfg, view, params = '') {
-  const r = await fetch(`${cfg.url}/rest/v1/${view}?${params}`, {
-    headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Accept-Profile': 'mart' },
-  });
-  if (!r.ok) throw new Error(`${view}: ${r.status} ${await r.text()}`);
+// ── data access ──────────────────────────────────────────────────────────────
+async function q(schema, path) {
+  const r = await fetch(`${cfg.url}/rest/v1/${path}`, {
+    headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Accept-Profile': schema } });
+  if (!r.ok) throw new Error(`${path.split('?')[0]}: ${r.status} ${await r.text()}`);
   return r.json();
 }
+const mart = p => q('mart', p), core = p => q('core', p);
 
-const fmtM = v => v == null ? '—' : '$' + (v / 1e6).toFixed(1) + 'M';
-const fmtK = v => v == null ? '—' : '$' + Math.round(v / 1e3) + 'K';
-const fmtP = v => v == null ? '—' : Number(v).toFixed(1) + '%';
+// ── formatters ───────────────────────────────────────────────────────────────
+const fM = v => v == null ? '—' : '$' + (v/1e6).toFixed(1) + 'M';
+const fB = v => v == null ? '—' : v >= 1e9 ? '$' + (v/1e9).toFixed(2) + 'B' : fM(v);
+const fK = v => v == null ? '—' : '$' + Math.round(v/1e3).toLocaleString() + 'K';
+const f$ = v => v == null ? '—' : '$' + Math.round(v).toLocaleString();
+const fP = v => v == null ? '—' : Number(v).toFixed(1) + '%';
+const occBadge = v => v == null || v === 0 ? `<span class="badge b-n">PRE-LEASE</span>`
+  : `<span class="badge ${v>=90?'b-g':v>=75?'b-a':'b-r'}">${fP(v)}</span>`;
+const stageBadge = s => ({early_con:['b-n','EARLY CON'],mid_con:['b-a','MID CON'],
+  leasing:['b-a','LEASING'],stabilized:['b-g','STABILIZED'],exited:['b-n','EXITED']}[s]||['b-n',s||'—'])
+  .reduce((c,t)=>`<span class="badge ${c}">${t}</span>`);
+const matCls = m => m == null ? '' : m <= 9 ? 'mat-r' : m <= 18 ? 'mat-a' : 'mat-g';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-async function init(cfg) {
-  document.getElementById('app').style.display = 'block';
-  let rows, comp;
+// ── state ────────────────────────────────────────────────────────────────────
+let ROWS = [], COMP = {}, sortKey = 'property_name', sortDir = 1, charts = [];
+
+function showView(v, skipRender) {
+  document.getElementById('view-portfolio').style.display = v === 'portfolio' ? 'block' : 'none';
+  document.getElementById('view-property').style.display = v === 'property' ? 'block' : 'none';
+  document.getElementById('nav-portfolio').classList.toggle('active', v === 'portfolio');
+  document.getElementById('nav-property').classList.toggle('active', v === 'property');
+  if (v === 'property' && !skipRender && !document.getElementById('prop-content').innerHTML)
+    openProperty(document.getElementById('asset-dropdown').value);
+}
+
+// ── init ─────────────────────────────────────────────────────────────────────
+async function init() {
   try {
-    [rows, comp] = await Promise.all([
-      mart(cfg, 'v_portfolio_summary', 'order=property_name'),
-      mart(cfg, 'v_compliance_rollup'),
-    ]);
+    const [rows, comp] = await Promise.all([
+      mart('v_portfolio_summary?order=property_name'), mart('v_compliance_rollup')]);
+    ROWS = rows; COMP = Object.fromEntries(comp.map(c => [c.deal_id, c.overall_status]));
   } catch (e) {
-    document.getElementById('app').style.display = 'none';
     document.getElementById('setup').style.display = 'block';
-    document.getElementById('setup-err').textContent =
-      'Connection failed:\n' + e.message + '\n\nIs `mart` in Exposed Schemas?';
-    return;
+    document.getElementById('setup-err').textContent = 'Connection failed:\n' + e.message; return;
   }
-  const compBy = Object.fromEntries(comp.map(c => [c.deal_id, c.overall_status]));
-  const cols = [
-    ['property_name','Asset', r => r.property_name],
-    ['city','Market', r => `${r.city}, ${r.state}`],
-    ['fund_codes','Fund', r => r.fund_codes ?? '—'],
-    ['stage','Stage', r => (r.stage ?? '—').replace('_',' ')],
-    ['units','Units', r => r.units, 'num'],
-    ['construction_pct','Con %', r => fmtP(r.construction_pct), 'num'],
-    ['occupancy_pct','Occ %', r => fmtP(r.occupancy_pct), 'num'],
-    ['noi_latest','NOI/mo', r => fmtK(r.noi_latest), 'num'],
-    ['commitment_amt','Commit', r => fmtM(r.commitment_amt), 'num'],
-    ['investment_balance','Balance', r => fmtM(r.investment_balance), 'num'],
-    ['appraised_value','App. Value', r => fmtM(r.appraised_value), 'num'],
-    ['months_to_maturity','Mat (mo)', r => r.months_to_maturity, 'num'],
-    ['_c','Compliance', r => {
-      const s = compBy[r.deal_id] ?? 'ok';
-      return `<span class="badge b-${s}">${s.toUpperCase()}</span>`; }],
-  ];
-  let sortKey = 'property_name', sortDir = 1;
-  const thead = document.querySelector('#grid thead');
-  const tbody = document.querySelector('#grid tbody');
-  thead.innerHTML = '<tr>' + cols.map(c => `<th data-k="${c[0]}">${c[1]}</th>`).join('') + '</tr>';
-  thead.onclick = e => {
-    const k = e.target.dataset?.k; if (!k || k === '_c') return;
-    sortDir = sortKey === k ? -sortDir : 1; sortKey = k; render();
-  };
-  function render() {
-    const sorted = [...rows].sort((a, b) =>
-      (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * sortDir);
-    tbody.innerHTML = sorted.map(r =>
-      `<tr data-slug="${r.slug}" data-name="${r.property_name}">` +
-      cols.map(c => `<td class="${c[3] ?? ''}">${c[2](r)}</td>`).join('') + '</tr>').join('');
-  }
-  render();
-  tbody.onclick = e => {
-    const tr = e.target.closest('tr'); if (tr) showDeal(cfg, tr.dataset.slug, tr.dataset.name);
-  };
-  const latest = rows.map(r => r.appraised_date).sort().at(-1);
-  document.getElementById('asof').textContent = `${rows.length} positions`;
+  document.getElementById('view-portfolio').style.display = 'block';
+  // filter options
+  const opts = (id, vals) => { const el = document.getElementById(id);
+    [...new Set(vals.filter(Boolean))].sort().forEach(v =>
+      el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`)); };
+  opts('f-fund', ROWS.map(r => r.fund_codes)); opts('f-structure', ROWS.map(r => r.structure));
+  opts('f-stage', ROWS.map(r => r.stage)); opts('f-region', ROWS.map(r => r.region));
+  // asset dropdown
+  document.getElementById('asset-dropdown').innerHTML = ROWS.map(r =>
+    `<option value="${r.slug}">${esc(r.property_name)} — ${esc(r.city)}, ${esc(r.state)}</option>`).join('');
+  const latest = ROWS.map(r => r.appraised_date).filter(Boolean).sort().at(-1) || '';
+  document.getElementById('p-badge').textContent =
+    `${ROWS.length} Assets · Private Credit · Live`;
+  renderKPIs(ROWS); renderGrid();
 }
 
-let charts = [];
-async function showDeal(cfg, slug, name) {
-  const hist = await mart(cfg, 'v_deal_monthly', `slug=eq.${slug}&order=as_of_date`);
-  const el = document.getElementById('detail');
-  el.style.display = 'block';
-  document.getElementById('d-name').textContent = name;
-  document.getElementById('d-sub').textContent =
-    `${hist.length} months · ${hist[0]?.as_of_date} → ${hist.at(-1)?.as_of_date}`;
-  const labels = hist.map(h => h.as_of_date.slice(0, 7));
-  charts.forEach(c => c.destroy()); charts = [];
-  charts.push(new Chart(document.getElementById('ch-occ'), {
-    type: 'line',
-    data: { labels, datasets: [
-      { label: 'Occupancy %', data: hist.map(h => h.occupancy_pct), borderColor: '#C9A84C', tension: .3 },
-      { label: 'Construction %', data: hist.map(h => h.construction_pct), borderColor: '#0D1B2A', tension: .3 },
-    ]},
-    options: { scales: { y: { min: 0, max: 100 } } },
-  }));
-  charts.push(new Chart(document.getElementById('ch-noi'), {
-    type: 'line',
-    data: { labels, datasets: [
-      { label: 'NOI ($/mo)', data: hist.map(h => h.noi), borderColor: '#3A8C5C', tension: .3, yAxisID: 'y' },
-      { label: 'Balance ($)', data: hist.map(h => h.investment_balance), borderColor: '#C0392B', tension: .3, yAxisID: 'y1' },
-    ]},
-    options: { scales: { y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } } },
-  }));
-  el.scrollIntoView({ behavior: 'smooth' });
+// ── portfolio KPIs ───────────────────────────────────────────────────────────
+function renderKPIs(rows) {
+  const sum = k => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+  const committed = sum('commitment_amt'), balance = sum('investment_balance'),
+        accrued = sum('accrued_interest'), units = sum('units'), appval = sum('appraised_value');
+  const wRate = committed ? rows.reduce((s, r) => s + (r.allin_rate || 0) * (r.commitment_amt || 0), 0) / committed : 0;
+  const leasing = rows.filter(r => r.occupancy_pct > 0 && r.available_units > 0);
+  const wOcc = leasing.length ? leasing.reduce((s, r) => s + r.occupancy_pct * r.available_units, 0)
+    / leasing.reduce((s, r) => s + r.available_units, 0) : null;
+  const maturing = rows.filter(r => r.months_to_maturity != null && r.months_to_maturity <= 18).length;
+  const kpi = (cls, label, value, sub) =>
+    `<div class="kpi ${cls}"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`;
+  document.getElementById('kpis-1').innerHTML =
+    kpi('navy','Total Committed Capital', fM(committed), `${rows.length} positions · pref equity & mezz`) +
+    kpi('','Total Outstanding Balance', fM(balance), 'Incl. all accrued PIK interest') +
+    kpi('amber','Total Accrued PIK / Interest', fM(accrued), 'Compounding across portfolio') +
+    kpi('','Wtd. Avg All-In Rate', wRate.toFixed(2) + '%', 'Weighted by commitment');
+  document.getElementById('kpis-2').innerHTML =
+    kpi('','Total Portfolio Units', units.toLocaleString(), `Across ${rows.length} assets`) +
+    kpi('green','Wtd. Avg Occupancy', fP(wOcc), 'Leasing & stabilized assets') +
+    kpi('','Total Appraised Value', fB(appval), 'Latest appraisal per asset') +
+    kpi(maturing ? 'amber' : '', 'Approaching Maturity', maturing, 'Within 18 months');
 }
+
+// ── portfolio grid ───────────────────────────────────────────────────────────
+const COLS = [
+  ['property_name','Asset', r => `<div class="asset-name">${esc(r.property_name)}</div><div class="asset-sub">${esc(r.city)}, ${esc(r.state)} · ${esc(r.sub_type ?? '')}</div>`],
+  ['fund_codes','Fund', r => esc(r.fund_codes ?? '—')],
+  ['structure','Structure', r => r.structure === 'mezzanine_debt' ? 'Mezz Debt' : 'Pref Equity'],
+  ['stage','Stage', r => stageBadge(r.stage)],
+  ['units','Units', r => r.units, 'r'],
+  ['allin_rate','All-In', r => fP(r.allin_rate), 'r'],
+  ['commitment_amt','Commit', r => fM(r.commitment_amt), 'r'],
+  ['investment_balance','Balance', r => fM(r.investment_balance), 'r'],
+  ['construction_pct','Con %', r => fP(r.construction_pct), 'r'],
+  ['occupancy_pct','Occupancy', r => occBadge(r.occupancy_pct), 'r'],
+  ['noi_latest','NOI/mo', r => fK(r.noi_latest), 'r'],
+  ['appraised_value','App. Value', r => fM(r.appraised_value), 'r'],
+  ['months_to_maturity','Maturity', r => `<span class="${matCls(r.months_to_maturity)}">${r.months_to_maturity ?? '—'} mo</span>`, 'r'],
+  ['_c','Compliance', r => { const s = COMP[r.deal_id] ?? 'ok';
+    return `<span class="badge ${s==='ok'?'b-g':s==='warn'?'b-a':'b-r'}">${s.toUpperCase()}</span>`; }],
+];
+function filteredRows() {
+  const g = id => document.getElementById(id).value;
+  const s = g('f-search').toLowerCase();
+  return ROWS.filter(r =>
+    (!s || `${r.property_name} ${r.city} ${r.state}`.toLowerCase().includes(s)) &&
+    (!g('f-fund') || r.fund_codes === g('f-fund')) &&
+    (!g('f-structure') || r.structure === g('f-structure')) &&
+    (!g('f-stage') || r.stage === g('f-stage')) &&
+    (!g('f-region') || r.region === g('f-region')));
+}
+function renderGrid() {
+  const rows = filteredRows().sort((a, b) =>
+    ((a[sortKey] ?? -Infinity) > (b[sortKey] ?? -Infinity) ? 1 : -1) * sortDir);
+  const thead = document.querySelector('#grid thead');
+  thead.innerHTML = '<tr>' + COLS.map(c =>
+    `<th data-k="${c[0]}" class="${c[3]||''} ${c[0]===sortKey?'sorted':''}">${c[1]}${c[0]===sortKey?(sortDir>0?' ▲':' ▼'):''}</th>`).join('') + '</tr>';
+  thead.onclick = e => { const k = e.target.dataset?.k; if (!k || k === '_c') return;
+    sortDir = sortKey === k ? -sortDir : 1; sortKey = k; renderGrid(); };
+  const sum = k => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+  document.querySelector('#grid tbody').innerHTML = rows.map(r =>
+    `<tr class="clickable" onclick="openProperty('${r.slug}')">` +
+    COLS.map(c => `<td class="${c[3]||''}">${c[2](r)}</td>`).join('') + '</tr>').join('') +
+    `<tr class="total-row"><td>TOTAL · ${rows.length} assets</td><td></td><td></td><td></td>
+     <td class="r">${sum('units').toLocaleString()}</td><td></td>
+     <td class="r">${fM(sum('commitment_amt'))}</td><td class="r">${fM(sum('investment_balance'))}</td>
+     <td></td><td></td><td class="r">${fK(sum('noi_latest'))}</td>
+     <td class="r">${fB(sum('appraised_value'))}</td><td></td><td></td></tr>`;
+  document.getElementById('f-count').innerHTML = `Showing <strong>${rows.length}</strong> of ${ROWS.length}`;
+  renderKPIs(rows);
+}
+function resetFilters() {
+  ['f-search','f-fund','f-structure','f-stage','f-region'].forEach(id =>
+    document.getElementById(id).value = ''); renderGrid();
+}
+
+// ── property dashboard ───────────────────────────────────────────────────────
+async function openProperty(slug) {
+  if (!slug) return;
+  showView('property', true);
+  document.getElementById('asset-dropdown').value = slug;
+  const el = document.getElementById('prop-content');
+  el.innerHTML = '<div class="panel">Loading…</div>';
+  const ps = ROWS.find(r => r.slug === slug);
+  try {
+    const [deal] = await core(`deal?slug=eq.${slug}&select=*,property:property_id(*),roles:deal_party_role(role,amount,pct,party:party_id(name))`);
+    const id = deal.deal_id;
+    const [hist, stack, vals, comps, sales, compliance, flags, comps_uw, miles, uvm] = await Promise.all([
+      mart(`v_deal_monthly?slug=eq.${slug}&order=as_of_date`),
+      mart(`v_capital_stack?deal_id=eq.${id}`),
+      core(`valuation?deal_id=eq.${id}&select=*,provider:provider_party_id(name)&order=as_of_date`),
+      core(`rent_comp_observation?subject_deal_id=eq.${id}&select=*,comp:comp_id(name,city,state,units,vintage,asset_class)`),
+      mart(`v_sales_comps?deal_id=eq.${id}&order=sale_date`),
+      mart(`v_compliance_status?deal_id=eq.${id}&order=category`),
+      core(`flag?deal_id=eq.${id}&order=severity`),
+      core(`construction_component?deal_id=eq.${id}&order=component_id`),
+      core(`milestone?deal_id=eq.${id}&order=target_date`),
+      mart(`v_underwriting_vs_market?deal_id=eq.${id}`),
+    ]);
+    renderProperty(ps, deal, { hist, stack, vals, comps, sales, compliance, flags, comps_uw, miles, uvm });
+  } catch (e) { el.innerHTML = `<div class="panel err">${esc(e.message)}</div>`; }
+}
+
+function renderProperty(ps, deal, d) {
+  const p = deal.property, m = d.hist.at(-1) || {};
+  const role = r => deal.roles.find(x => x.role === r)?.party?.name ?? '—';
+  const kpi = (cls,l,v,s) => `<div class="kpi ${cls}"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div><div class="kpi-sub">${s}</div></div>`;
+  const noiPrev = d.hist.at(-2)?.noi, noiChg = m.noi != null && noiPrev != null ? m.noi - noiPrev : null;
+
+  document.getElementById('prop-content').innerHTML = `
+  <div class="prop-header">
+    <div>
+      <div class="prop-title">${esc(ps.property_name)}</div>
+      <div class="prop-addr">${esc(p.address ?? '')}</div>
+      <div class="prop-tags">
+        <span class="ptag">${esc(ps.fund_codes ?? '')}</span>
+        <span class="ptag">${deal.structure === 'mezzanine_debt' ? 'Mezzanine Debt' : 'Preferred Equity'}</span>
+        <span class="ptag">${esc(p.sub_type ?? '')}</span>
+        <span class="ptag">${esc(p.region ?? '')}</span>
+        <span class="ptag">${esc(deal.strategy ?? '')}</span>
+      </div>
+    </div>
+    <div class="prop-facts">
+      <span class="k">Units</span><span class="v">${p.units ?? '—'} · ${p.buildings ?? '—'} bldgs</span>
+      <span class="k">Closing</span><span class="v">${deal.closing_date ?? '—'}</span>
+      <span class="k">Maturity</span><span class="v">${deal.maturity_date ?? '—'} (${ps.months_to_maturity} mo)</span>
+      <span class="k">Rate</span><span class="v">${fP(deal.allin_rate)} (${fP(deal.cash_rate)} cash / ${fP(deal.pik_rate)} PIK)</span>
+      <span class="k">UW IRR / MOIC</span><span class="v">${fP(deal.uw_irr)} / ${deal.uw_moic ?? '—'}x</span>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    ${kpi(m.occupancy_pct >= 90 ? 'green' : m.occupancy_pct > 0 ? 'amber' : '', 'Occupancy',
+        fP(m.occupancy_pct), `${m.occupied_units ?? 0} / ${m.available_units ?? 0} delivered units`)}
+    ${kpi('', 'Construction', fP(m.construction_pct), 'Cumulative completion')}
+    ${kpi(noiChg > 0 ? 'green' : '', 'NOI (month)', fK(m.noi),
+        noiChg == null ? '—' : (noiChg >= 0 ? '+' : '') + fK(noiChg) + ' vs prior month')}
+    ${kpi('gold', 'Our Balance', fM(m.investment_balance),
+        `of ${fM(deal.commitment_amt)} committed · ${fM(m.accrued_interest)} accrued`)}
+  </div>
+
+  <div class="grid-3">
+    <div class="panel"><h3>Occupancy &amp; Construction</h3><canvas id="ch-occ" height="130"></canvas></div>
+    <div class="panel"><h3>Capital Structure</h3>
+      ${d.stack.sort((a,b) => (b.amount||0)-(a.amount||0)).map(s => `
+        <div class="bar-row"><span class="bar-label">${esc({senior_loan:'Senior Loan',preferred_equity:'Preferred Equity (us)',mezzanine_debt:'Mezzanine (us)',sponsor_equity:'Sponsor Equity'}[s.tranche] ?? s.tranche)}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${s.pct_of_stack ?? 0}%;background:${{senior_loan:'#0D1B2A',preferred_equity:'#C9A84C',mezzanine_debt:'#C9A84C',sponsor_equity:'#2A4158'}[s.tranche]}"></div></div>
+        <span class="bar-val">${fM(s.amount)}</span></div>`).join('')}
+      <div style="font-size:10px;color:var(--muted);margin-top:8px">
+        Sponsor: ${esc(role('sponsor'))}<br>Senior lender: ${esc(role('senior_lender'))} (${esc(d.stack.find(s=>s.tranche==='senior_loan')?.rate_desc ?? '—')})<br>
+        GC: ${esc(role('general_contractor'))} · PM: ${esc(role('property_manager'))}<br>
+        Deal lead: ${esc(role('deal_lead'))} · Portfolio mgr: ${esc(role('portfolio_manager'))}</div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="panel"><h3>NOI &amp; Investment Balance</h3><canvas id="ch-noi" height="130"></canvas></div>
+    <div class="panel"><h3>Flags</h3>
+      ${d.flags.length ? d.flags.map(f => `<div class="flag flag-${f.severity}">
+        <span class="fi">${{ok:'✓',info:'ℹ',warn:'⚠',crit:'✖'}[f.severity]}</span>
+        <span><b>${esc(f.title)}</b>${esc(f.body ?? '')}</span></div>`).join('') : '<span style="color:var(--muted)">No flags.</span>'}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel"><h3>Valuations &amp; BOVs</h3>
+      <table><thead><tr><th>Source</th><th>Provider</th><th>Basis</th><th class="r">Value</th><th class="r">Cap</th><th class="r">Date</th></tr></thead><tbody>
+      ${d.vals.map(v => `<tr><td>${esc(v.source_type.replace('_',' '))}</td><td>${esc(v.provider?.name ?? '—')}</td>
+        <td>${esc(v.basis ?? '—')}</td><td class="r">${fM(v.value_amt)}</td>
+        <td class="r">${v.cap_rate ? fP(v.cap_rate) : '—'}</td><td class="r">${v.as_of_date ?? '—'}</td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="panel"><h3>Underwriting vs Current Market</h3>
+      <table><thead><tr><th>Assumption</th><th class="r">At UW</th><th class="r">Current</th></tr></thead><tbody>
+      ${d.uvm.map(u => `<tr><td>${esc(u.metric_name)}</td><td class="r">${u.underwriting ?? '—'}</td>
+        <td class="r">${u.current_market ?? '—'}</td></tr>`).join('')}
+      </tbody></table></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel"><h3>Rent Comps</h3>
+      <table><thead><tr><th>Comp</th><th class="r">Units</th><th class="r">Rent @UW</th><th class="r">Rent Now</th><th class="r">Occ Now</th><th class="r">Mi</th></tr></thead><tbody>
+      ${(() => { const by = {}; d.comps.forEach(c => { (by[c.comp_id] ??= { comp: c.comp }) [c.snapshot] = c; });
+        return Object.values(by).map(x => `<tr><td>${esc(x.comp.name)}<div class="asset-sub">${esc(x.comp.city)}, ${esc(x.comp.state)} · ${x.comp.vintage}${x.current?.delivered_during_loan ? ' · <b>new supply</b>' : ''}</div></td>
+          <td class="r">${x.comp.units}</td><td class="r">${x.at_uw ? f$(x.at_uw.rent) : '—'}</td>
+          <td class="r">${x.current ? f$(x.current.rent) : '—'}</td>
+          <td class="r">${x.current ? fP(x.current.occupancy_pct) : '—'}</td>
+          <td class="r">${x.current?.distance_mi ?? '—'}</td></tr>`).join(''); })()}
+      </tbody></table></div>
+    <div class="panel"><h3>Sales Comps</h3>
+      <table><thead><tr><th>Comp</th><th class="r">Units</th><th class="r">Price</th><th class="r">$/Unit</th><th class="r">Cap</th><th class="r">Date</th></tr></thead><tbody>
+      ${d.sales.map(s => `<tr><td>${esc(s.name)}<div class="asset-sub">${esc(s.city)}, ${esc(s.state)} · ${s.comp_type === 'during_loan' ? 'during loan' : 'at UW'}</div></td>
+        <td class="r">${s.units}</td><td class="r">${fM(s.sale_price)}</td><td class="r">${f$(s.price_per_unit)}</td>
+        <td class="r">${fP(s.cap_rate)}</td><td class="r">${s.sale_date ?? '—'}</td></tr>`).join('')}
+      </tbody></table></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel"><h3>Construction Status</h3>
+      ${d.comps_uw.map(c => `<div class="bar-row"><span class="bar-label">${esc(c.name)}<div class="asset-sub">${esc(c.phase ?? c.status ?? '')}${c.delay_days ? ` · <span class="mat-r">${c.delay_days}d delay</span>` : ''}</div></span>
+        <div class="bar-track"><div class="bar-fill" style="width:${c.pct_complete ?? 0}%;background:${(c.pct_complete ?? 0) >= 100 ? 'var(--green)' : 'var(--steel)'}"></div></div>
+        <span class="bar-val">${c.pct_complete != null ? fP(c.pct_complete) : esc(c.status ?? '—')}</span></div>`).join('')}
+      <h3 style="margin-top:14px">Milestones</h3>
+      ${d.miles.map(mi => `<div class="mstone"><span class="md">${mi.target_date ?? '—'}</span>
+        <span class="dot ${mi.status === 'done' ? 'd-ok' : mi.status === 'active' ? 'd-warn' : 'd-na'}"></span>
+        <span>${esc(mi.name)}</span></div>`).join('')}
+    </div>
+    <div class="panel"><h3>Compliance &amp; Covenants</h3>
+      ${['guarantor','dscr','reporting','tax','insurance','budget','open_item'].map(cat => {
+        const items = d.compliance.filter(c => c.category === cat);
+        return items.length ? `<div style="font-size:9px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:10px 0 4px">${cat.replace('_',' ')}</div>` +
+          items.map(c => `<div style="display:flex;gap:6px;align-items:baseline;padding:2px 0;font-size:11px">
+            <span class="dot d-${c.last_status ?? 'na'}"></span>
+            <span style="flex:1">${esc(c.name)}</span>
+            <span style="color:var(--muted);font-family:var(--mono);font-size:10px">${esc(c.last_actual ?? c.requirement_text ?? '')}</span></div>`).join('') : ''; }).join('')}
+    </div>
+  </div>`;
+
+  // charts
+  charts.forEach(c => c.destroy()); charts = [];
+  const labels = d.hist.map(h => h.as_of_date.slice(0, 7));
+  charts.push(new Chart(document.getElementById('ch-occ'), { type: 'line',
+    data: { labels, datasets: [
+      { label: 'Occupancy %', data: d.hist.map(h => h.occupancy_pct), borderColor: '#C9A84C', backgroundColor: 'rgba(201,168,76,.08)', fill: true, tension: .3 },
+      { label: 'Construction %', data: d.hist.map(h => h.construction_pct), borderColor: '#0D1B2A', tension: .3 }]},
+    options: { scales: { y: { min: 0, max: 100 } }, plugins: { legend: { labels: { boxWidth: 12, font: { size: 10 } } } } } }));
+  charts.push(new Chart(document.getElementById('ch-noi'), { type: 'line',
+    data: { labels, datasets: [
+      { label: 'NOI $/mo', data: d.hist.map(h => h.noi), borderColor: '#3A8C5C', tension: .3, yAxisID: 'y' },
+      { label: 'Balance $', data: d.hist.map(h => h.investment_balance), borderColor: '#C0392B', tension: .3, yAxisID: 'y1' }]},
+    options: { scales: { y: {}, y1: { position: 'right', grid: { drawOnChartArea: false } } },
+      plugins: { legend: { labels: { boxWidth: 12, font: { size: 10 } } } } } }));
+}
+
+if (!cfg) document.getElementById('setup').style.display = 'block'; else init();
 </script>
 </body>
 </html>
