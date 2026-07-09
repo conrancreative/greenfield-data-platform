@@ -64,6 +64,15 @@ secrets (Settings > Secrets and variables > Actions).
 - RLS is intentionally OFF while data is dummy. Before real data: add
   `sql/04_security.sql` (enable RLS on core, policies for authenticated users).
 
+## Guardrails — IMPORTANT
+
+- NEVER run destructive SQL (`drop`, `truncate`, `delete` without a `where source='daily_sim'` filter, `alter table ... drop column`) against the shared Supabase project without explicit confirmation from BOTH collaborators.
+- NEVER edit already-applied migrations (`01`–`04`). Schema changes = new numbered file, reviewed via PR before running against the shared DB.
+- NEVER commit `.env`, keys, or credentials. The service-role key never appears in frontend code.
+- Do not rewrite git history (`push --force`) on `main`.
+- The database is disposable and rebuildable from `sql/01→03→02→04` — if in doubt, rebuild rather than hand-patch.
+- Prefer working on a branch + PR over committing straight to `main`.
+
 ## Roadmap / open items
 
 - [ ] Auth + RLS (`04_security.sql`) when real data lands
